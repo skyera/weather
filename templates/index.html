@@ -709,6 +709,16 @@
     <script>
         let temperatureChart = null;
 
+        const HTML_ESCAPES = {
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        };
+        const escapeHtml = (value) =>
+            String(value).replace(/[&<>"']/g, (char) => HTML_ESCAPES[char]);
+        // Template tag: builds markup, escaping every ${value} placed in it.
+        // Use it for any template that is assigned to innerHTML.
+        const html = (parts, ...values) =>
+            parts.reduce((out, part, i) => out + escapeHtml(values[i - 1]) + part);
+
         const fetchAndRender = async (url, renderer, containerId) => {
             try {
                 const response = await fetch(url);
@@ -750,13 +760,13 @@
             const { bible_verse, famous_quote, random_word } = data;
             
             const verseBox = document.getElementById('bible-verse-box');
-            verseBox.innerHTML = `<div class="verse-text">"${bible_verse.text}"</div><div class="verse-ref">— ${bible_verse.reference}</div>`;
+            verseBox.innerHTML = html`<div class="verse-text">"${bible_verse.text}"</div><div class="verse-ref">— ${bible_verse.reference}</div>`;
 
             const quoteBox = document.getElementById('quote-box');
-            quoteBox.innerHTML = `<div class="verse-text" style="font-size: 0.9rem; color: var(--secondary);">"${famous_quote.text}"</div><div class="verse-ref" style="color: var(--secondary);">— ${famous_quote.author}</div>`;
+            quoteBox.innerHTML = html`<div class="verse-text" style="font-size: 0.9rem; color: var(--secondary);">"${famous_quote.text}"</div><div class="verse-ref" style="color: var(--secondary);">— ${famous_quote.author}</div>`;
             
             const wordCard = document.getElementById('word-card');
-            wordCard.innerHTML = `
+            wordCard.innerHTML = html`
                 <div class="section-header"><h3>Word Discovery</h3></div>
                 <div class="word-title">${random_word.word}</div>
                 <p style="font-size: 0.9rem; margin-bottom: 0.5rem;">${random_word.definition}</p>
@@ -767,7 +777,7 @@
         function renderNews(data) {
             const { top_stories, ai_news, hn_stories } = data;
             const topList = document.getElementById('news-list-top');
-            topList.innerHTML = top_stories.map(item => `
+            topList.innerHTML = top_stories.map(item => html`
                 <a href="${item.link}" target="_blank" class="news-card" style="margin-bottom: 1rem;">
                     <span class="news-title" style="font-size: 0.95rem;">${item.title}</span>
                     <span class="news-meta">${item.pubDate}</span>
@@ -775,7 +785,7 @@
             `).join('');
 
             const aiList = document.getElementById('news-list-ai');
-            aiList.innerHTML = ai_news.map(item => `
+            aiList.innerHTML = ai_news.map(item => html`
                 <a href="${item.link}" target="_blank" class="news-card" style="margin-bottom: 1rem; border-left: 3px solid #ffb900;">
                     <span class="news-title" style="font-size: 0.95rem;">${item.title}</span>
                     <span class="news-meta">${item.pubDate}</span>
@@ -783,7 +793,7 @@
             `).join('');
 
             const hnList = document.getElementById('news-list-hn');
-            hnList.innerHTML = hn_stories.map(item => `
+            hnList.innerHTML = hn_stories.map(item => html`
                 <a href="${item.link}" target="_blank" class="news-card" style="margin-bottom: 1rem; border-left: 3px solid #ff6600;">
                     <span class="news-title" style="font-size: 0.95rem;">${item.title}</span>
                     <div style="display: flex; gap: 1rem; margin-top: 0.5rem;">
@@ -797,7 +807,7 @@
         function renderHolidays(data) {
             const list = document.getElementById('holidays-list');
             if (data && data.length > 0) {
-                list.innerHTML = data.map(holiday => `
+                list.innerHTML = data.map(holiday => html`
                     <div class="system-line">
                         <span style="font-weight: 600;">${holiday.name}</span>
                         <span style="color: var(--accent); font-size: 0.75rem;">${holiday.date}</span>
@@ -824,7 +834,7 @@
             const mem = parseUsage(data.memory || "");
             const disk = parseUsage(data.disk || "");
             const list = document.getElementById('system-list');
-            list.innerHTML = `
+            list.innerHTML = html`
                 <div class="system-line"><span>Uptime</span><span style="color: var(--secondary);">${data.uptime || 'N/A'}</span></div>
                 <div class="system-line"><span>CPU Temp</span><span>${data.cpu_temp || 'N/A'}</span></div>
                 <div class="system-line">
@@ -841,14 +851,14 @@
         function renderMovie(data) {
             document.getElementById('movie-poster').src = data.poster;
             document.getElementById('movie-poster').classList.remove('skeleton');
-            document.getElementById('movie-title').innerHTML = data.title;
-            document.getElementById('movie-year').innerHTML = `📅 ${data.year}`;
-            document.getElementById('movie-description').innerHTML = data.description;
+            document.getElementById('movie-title').textContent = data.title;
+            document.getElementById('movie-year').textContent = `📅 ${data.year}`;
+            document.getElementById('movie-description').textContent = data.description;
         }
 
         function renderAlgorithm(data) {
             document.getElementById('algo-name').textContent = data.name;
-            document.getElementById('algo-meta').innerHTML = `
+            document.getElementById('algo-meta').innerHTML = html`
                 <span style="font-size: 0.7rem; font-weight: 700; text-transform: uppercase; padding: 0.2rem 0.5rem; border-radius: 4px; background: rgba(0,164,239,0.15); color: var(--primary); margin-right: 0.5rem;">${data.category}</span>
                 <span style="font-size: 0.7rem; font-weight: 700; text-transform: uppercase; padding: 0.2rem 0.5rem; border-radius: 4px; background: rgba(127,182,39,0.15); color: var(--secondary);">${data.complexity}</span>
             `;
@@ -872,7 +882,7 @@
 
             const keysEl = document.getElementById('shortcut-keys');
             const keys = data.shortcut.split('+').map(k => k.trim());
-            const parsedHTML = keys.map(k => `
+            const parsedHTML = keys.map(k => html`
                 <kbd style="background: #333; border: 1px solid #555; border-radius: 4px; padding: 0.3rem 0.6rem; font-family: monospace; font-size: 0.9rem; color: #fff; box-shadow: 0 2px 0 #555;">${k}</kbd>
             `).join('<span style="color: var(--text-secondary); align-self: center;">+</span>');
             keysEl.innerHTML = parsedHTML;
@@ -885,7 +895,7 @@
         function renderThisDayInHistory(data) {
             document.getElementById('history-date').textContent = data.date || 'Today';
 
-            const eventsHtml = (data.events || []).map(e => `
+            const eventsHtml = (data.events || []).map(e => html`
                 <div style="margin-bottom: 0.75rem; padding-left: 0.75rem; border-left: 2px solid var(--accent);">
                     <span style="font-size: 0.7rem; font-weight: 700; color: var(--accent); display: block; margin-bottom: 0.15rem;">${e.year}</span>
                     <span style="font-size: 0.85rem; color: var(--text-primary); line-height: 1.4;">${e.text}</span>
@@ -895,7 +905,7 @@
                 `<div style="font-size: 0.65rem; font-weight: 700; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.5rem;">Events</div>` + eventsHtml;
 
             if (data.births && data.births.length > 0) {
-                const birthsHtml = data.births.map(b => `
+                const birthsHtml = data.births.map(b => html`
                     <div style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.4rem;">
                         <span style="color: var(--secondary); font-weight: 600;">${b.year}</span> — ${b.text}
                     </div>
@@ -905,7 +915,7 @@
             }
 
             if (data.deaths && data.deaths.length > 0) {
-                const deathsHtml = data.deaths.map(d => `
+                const deathsHtml = data.deaths.map(d => html`
                     <div style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.4rem;">
                         <span style="color: #888; font-weight: 600;">${d.year}</span> — ${d.text}
                     </div>

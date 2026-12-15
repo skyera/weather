@@ -825,6 +825,12 @@ def api_shortcut():
     return jsonify(get_shortcut_tip())
 
 
+def keep_web_link(url):
+    """Return `url` if it is an http or https link, otherwise '#'."""
+    is_web = str(url).lower().startswith(('http://', 'https://'))
+    return url if is_web else '#'
+
+
 @ttl_cache(seconds=900)
 def get_news():
     """Get top general news headlines from Google News RSS."""
@@ -836,7 +842,7 @@ def get_news():
             for item in root.findall('.//item')[:5]:
                 news_items.append({
                     "title": item.find('title').text,
-                    "link": item.find('link').text,
+                    "link": keep_web_link(item.find('link').text),
                     "pubDate": item.find('pubDate').text
                 })
             return news_items
@@ -862,7 +868,10 @@ def get_hacker_news():
                         item = item_resp.json()
                         return {
                             "title": item.get("title", "No Title"),
-                            "link": item.get("url") or f"https://news.ycombinator.com/item?id={item_id}",
+                            "link": keep_web_link(
+                                item.get("url")
+                                or f"https://news.ycombinator.com/item?id={item_id}"
+                            ),
                             "score": item.get("score", 0),
                             "comments": item.get("descendants", 0)
                         }
@@ -892,7 +901,7 @@ def get_ai_news():
             for item in root.findall('.//item')[:5]:
                 news_items.append({
                     "title": item.find('title').text,
-                    "link": item.find('link').text,
+                    "link": keep_web_link(item.find('link').text),
                     "pubDate": item.find('pubDate').text
                 })
             return news_items
