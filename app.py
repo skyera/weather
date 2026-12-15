@@ -11,7 +11,7 @@ import io
 import math
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta
+from datetime import datetime, timezone
 from functools import wraps
 from pathlib import Path
 
@@ -148,9 +148,12 @@ def record_temperature(temperature, pressure, humidity):
             )
             conn.commit()
             
-            # Clean up old data (keep only last 7 days)
-            week_ago = datetime.now() - timedelta(days=7)
-            cursor.execute('DELETE FROM temperature_readings WHERE timestamp < ?', (week_ago,))
+            # Clean up old data (keep only last 7 days). Stored times are
+            # UTC, so let SQLite work out the cutoff in UTC too.
+            cursor.execute(
+                "DELETE FROM temperature_readings "
+                "WHERE timestamp < datetime('now', '-7 days')"
+            )
             conn.commit()
             conn.close()
         except Exception as e:
@@ -163,10 +166,13 @@ def get_temperature_history(hours=24):
         try:
             conn = sqlite3.connect(str(DB_PATH), timeout=30.0)
             cursor = conn.cursor()
-            cutoff_time = datetime.now() - timedelta(hours=hours)
+            # The trailing Z tells browsers that these times are UTC.
             cursor.execute(
-                'SELECT timestamp, temperature FROM temperature_readings WHERE timestamp > ? ORDER BY timestamp ASC',
-                (cutoff_time,)
+                "SELECT strftime('%Y-%m-%dT%H:%M:%SZ', timestamp), "
+                "temperature FROM temperature_readings "
+                "WHERE timestamp > datetime('now', ?) "
+                "ORDER BY timestamp ASC",
+                (f'-{hours} hours',)
             )
             rows = cursor.fetchall()
             conn.close()
@@ -242,7 +248,11 @@ def get_latest_speedtest():
         try:
             conn = sqlite3.connect(str(DB_PATH), timeout=30.0)
             cursor = conn.cursor()
-            cursor.execute('SELECT download, upload, ping, timestamp FROM speed_tests ORDER BY timestamp DESC LIMIT 1')
+            cursor.execute(
+                "SELECT download, upload, ping, "
+                "strftime('%Y-%m-%dT%H:%M:%SZ', timestamp) "
+                "FROM speed_tests ORDER BY timestamp DESC LIMIT 1"
+            )
             row = cursor.fetchone()
             conn.close()
             if row:
@@ -255,6 +265,14 @@ def get_latest_speedtest():
         except Exception as e:
             app.logger.error(f"Error getting speedtest result: {e}")
     return None
+
+
+@app.template_filter('local_time')
+def format_local_time(utc_text):
+    """Format a 'YYYY-MM-DDTHH:MM:SSZ' time in the server's time zone."""
+    utc_time = datetime.strptime(utc_text, '%Y-%m-%dT%H:%M:%SZ')
+    local_time = utc_time.replace(tzinfo=timezone.utc).astimezone()
+    return local_time.strftime('%Y-%m-%d %H:%M %Z')
 
 
 def get_system_info():
@@ -909,10 +927,11 @@ def get_barometer_trend(current_pressure):
         try:
             conn = sqlite3.connect(str(DB_PATH), timeout=10.0)
             cursor = conn.cursor()
-            three_hours_ago = datetime.now() - timedelta(hours=3)
             cursor.execute(
-                'SELECT pressure FROM temperature_readings WHERE timestamp <= ? AND pressure IS NOT NULL ORDER BY timestamp DESC LIMIT 1',
-                (three_hours_ago,)
+                "SELECT pressure FROM temperature_readings "
+                "WHERE timestamp <= datetime('now', '-3 hours') "
+                "AND pressure IS NOT NULL "
+                "ORDER BY timestamp DESC LIMIT 1"
             )
             row = cursor.fetchone()
             conn.close()

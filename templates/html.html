@@ -764,7 +764,7 @@
                 <strong>Upload:</strong> {{ speedtest.upload|round(2) }} Mbps | 
                 <strong>Ping:</strong> {{ speedtest.ping|round(1) }} ms
                 <br>
-                <small>Tested on: {{ speedtest.timestamp }}</small>
+                <small>Tested on: {{ speedtest.timestamp|local_time }}</small>
             </p>
         {% else %}
             <p style="margin-bottom: 1rem;">No speedtest history. Run one in the background below.</p>
