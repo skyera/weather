@@ -37,12 +37,14 @@ LIBCAMERA_STILL_AVAILABLE = command_exists('libcamera-still')
 
 # BME280 sensor availability
 BME280_AVAILABLE = False
+BME280_IMPORT_ERROR = None
 bme = None
 try:
     import bme280 as bme
     BME280_AVAILABLE = True
-except Exception:
+except Exception as e:
     BME280_AVAILABLE = False
+    BME280_IMPORT_ERROR = str(e)
     bme = None
 
 from PIL import Image, ImageDraw, ImageFont
@@ -543,16 +545,25 @@ def get_random_nature_photo():
 
 
 
+def build_unavailable_reading(reason):
+    """Return an empty reading that says why there is no data."""
+    return {
+        "temperature": None,
+        "humidity": None,
+        "pressure": None,
+        "altitude": None,
+        "sensor_available": False,
+        "error": reason
+    }
+
+
 def get_sensor_data():
-    """Read BME280 sensor data with fallback values."""
+    """Read the BME280. Values are None when it cannot be read."""
     if not BME280_AVAILABLE or bme is None:
-        data = {
-            "temperature": 22.5,
-            "pressure": 1013.25,
-            "humidity": 45.0,
-            "altitude": 0,
-            "sensor_available": False
-        }
+        data = build_unavailable_reading(
+            f"Could not load the BME280 driver: {BME280_IMPORT_ERROR}. "
+            "Check that smbus is installed and I2C is enabled."
+        )
     else:
         try:
             _, _ = bme.readBME280ID()
@@ -567,17 +578,13 @@ def get_sensor_data():
             }
         except Exception as e:
             app.logger.error(f"Sensor error: {e}")
-            data = {
-                "temperature": 22.5,
-                "pressure": 1013.25,
-                "humidity": 45.0,
-                "altitude": 0,
-                "sensor_available": False,
-                "error": str(e)
-            }
+            data = build_unavailable_reading(
+                f"Could not read the BME280: {e}. "
+                "Check the wiring and that I2C is enabled."
+            )
     
-    # Record the reading if temperature is available, throttled to at most once per 5 minutes
-    if data.get("temperature") is not None:
+    # Record real readings only, at most once per 5 minutes
+    if data["sensor_available"]:
         global LAST_RECORDED_TIME
         now = time.time()
         with RECORD_LOCK:
@@ -922,7 +929,7 @@ def get_weather_icon(temp):
 def get_barometer_trend(current_pressure):
     """Determine pressure trend compared to 3 hours ago."""
     if not current_pressure:
-        return {"arrow": "→", "text": "Steady", "diff": 0.0}
+        return {"arrow": "", "text": "Unavailable", "diff": "--"}
     with DB_LOCK:
         try:
             conn = sqlite3.connect(str(DB_PATH), timeout=10.0)

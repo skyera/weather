@@ -532,9 +532,13 @@
             No React state, no async hook waiting to crash when your connection drops.
         </p>
         
+        {% if not sensor.sensor_available %}
+            <div class="flash-banner flash-info">{{ sensor.error }}</div>
+        {% endif %}
+
         <div class="weather-hero">
             <div class="hero-temp-block">
-                <div class="hero-temp-value">{{ sensor.temperature }}°C</div>
+                <div class="hero-temp-value">{{ sensor.temperature if sensor.sensor_available else '--' }}°C</div>
                 <div class="hero-temp-meta">
                     <span style="font-size: 1.25rem;">{{ weather_icon }} Indoor Atmosphere</span>
                     {% if dew_point.value is not none %}
@@ -568,30 +572,36 @@
                 <tr>
                     <td><strong>Temperature</strong></td>
                     <td>
-                        {{ sensor.temperature }}°C {{ weather_icon }}
+                        {{ sensor.temperature if sensor.sensor_available else '--' }}°C {{ weather_icon }}
+                        {% if sensor.sensor_available %}
                         <meter min="-10" max="50" low="15" high="28" optimum="21" value="{{ sensor.temperature }}" style="width: 100px; vertical-align: middle; margin-left: 0.5rem;"></meter>
+                        {% endif %}
                     </td>
-                    <td>BME280 Sensor (or fallback)</td>
+                    <td>BME280 Sensor</td>
                 </tr>
                 <tr>
                     <td><strong>Relative Humidity</strong></td>
                     <td>
-                        {{ sensor.humidity }}%
+                        {{ sensor.humidity if sensor.sensor_available else '--' }}%
+                        {% if sensor.sensor_available %}
                         <meter min="0" max="100" low="30" high="60" optimum="45" value="{{ sensor.humidity }}" style="width: 100px; vertical-align: middle; margin-left: 0.5rem;"></meter>
+                        {% endif %}
                     </td>
                     <td>Pure water vapor in the air</td>
                 </tr>
                 <tr>
                     <td><strong>Atmospheric Pressure</strong></td>
                     <td>
-                        {{ sensor.pressure }} hPa ({{ barometer.arrow }} {{ barometer.text }})
+                        {{ sensor.pressure if sensor.sensor_available else '--' }} hPa ({{ barometer.arrow }} {{ barometer.text }})
+                        {% if sensor.sensor_available %}
                         <meter min="950" max="1050" low="980" high="1025" optimum="1013" value="{{ sensor.pressure }}" style="width: 100px; vertical-align: middle; margin-left: 0.5rem;"></meter>
+                        {% endif %}
                     </td>
                     <td>Gravity pulling the atmosphere down</td>
                 </tr>
                 <tr>
                     <td><strong>Estimated Altitude</strong></td>
-                    <td>{{ sensor.altitude }}m</td>
+                    <td>{{ sensor.altitude if sensor.sensor_available else '--' }}m</td>
                     <td>Calculated from barometric pressure</td>
                 </tr>
             </tbody>

@@ -516,6 +516,7 @@
                         <h3>Current Weather</h3>
                         <span style="font-size: 1.5rem;" id="weather-icon"></span>
                     </div>
+                    <p id="sensor-error" style="color: var(--accent); font-size: 0.8rem; margin-bottom: 1rem;"></p>
                     <div class="weather-grid">
                         <div class="metric-mini"><span class="mini-label">Temp</span><div class="mini-value" id="val-temp">--°</div></div>
                         <div class="metric-mini"><span class="mini-label">Humidity</span><div class="mini-value" id="val-humidity">--%</div></div>
@@ -946,6 +947,7 @@
             document.getElementById('val-pressure').textContent = `${data.pressure || '--'}`;
             document.getElementById('val-altitude').textContent = `${data.altitude || '--'}m`;
             document.getElementById('weather-icon').textContent = data.weather_icon || '❓';
+            document.getElementById('sensor-error').textContent = data.error || '';
         }
 
         // --- FETCH & REFRESH ---
