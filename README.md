@@ -150,6 +150,26 @@ sudo systemctl restart scripture-skies
 sudo systemctl status scripture-skies
 ```
 
+## Access Control
+
+Set `WEATHER_PASSWORD` to require a password for every page, API and photo.
+The browser asks for it; the user name is ignored. Without it the app is
+open to anyone who can reach it, and logs a warning at startup.
+
+Keep the password in a private file rather than in the service file:
+
+```bash
+echo 'WEATHER_PASSWORD=choose-a-password' > ~/.weather.env
+chmod 600 ~/.weather.env
+```
+
+Then add `EnvironmentFile=/home/pi/.weather.env` under `[Service]` and
+restart the service.
+
+POST requests from another web site are always refused. The password is sent
+without encryption over plain HTTP, so for access from outside your home use
+a VPN or an SSH tunnel instead of opening the port.
+
 ## Configuration
 
 - **Port**: Application runs on port 5000

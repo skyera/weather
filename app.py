@@ -1,3 +1,4 @@
+import hmac
 import os
 import shutil
 import subprocess
@@ -14,6 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timezone
 from functools import wraps
 from pathlib import Path
+from urllib.parse import urlparse
 
 import pytz
 import requests
@@ -767,6 +769,37 @@ def get_nasa_apod():
     return None
 
 
+@app.before_request
+def require_login_and_same_origin():
+    """Block cross-site POSTs, and require WEATHER_PASSWORD when it is set.
+
+    Returns None to let the request through, or a (body, status) response.
+    """
+    if request.method == 'POST':
+        origin = request.headers.get('Origin')
+        if origin and urlparse(origin).netloc != request.host:
+            return (
+                f"Cross-site request blocked: origin {origin} does not "
+                f"match {request.host}.",
+                403
+            )
+
+    password = os.environ.get('WEATHER_PASSWORD')
+    if not password:
+        return None
+
+    login = request.authorization
+    given = (login.password or '') if login else ''
+    if hmac.compare_digest(given.encode(), password.encode()):
+        return None
+
+    return (
+        "Password required. Enter the value of WEATHER_PASSWORD.",
+        401,
+        {'WWW-Authenticate': 'Basic realm="Weather"'}
+    )
+
+
 @app.route('/api/photo')
 def api_photo():
     """Return a JSON object with a random nature photo."""
@@ -1408,6 +1441,16 @@ def start_sampler():
     return thread
 
 
+def warn_if_open_to_everyone():
+    """Log a warning when no password protects the dashboard."""
+    if not os.environ.get("WEATHER_PASSWORD"):
+        app.logger.warning(
+            "WEATHER_PASSWORD is not set: anyone who can reach this server "
+            "can view the camera and start speed tests."
+        )
+
+
+warn_if_open_to_everyone()
 start_sampler()
 
 
