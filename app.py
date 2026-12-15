@@ -11,7 +11,7 @@ import io
 import math
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from functools import wraps
 from pathlib import Path
 
@@ -69,11 +69,15 @@ RECORD_LOCK = threading.Lock()
 LAST_RECORDED_TIME = 0
 
 
+class Fallback(dict):
+    """Placeholder content, cached only briefly so the source is retried."""
+
+
 def ttl_cache(seconds=300, failure_ttl=60):
     """Thread-safe in-memory cache decorator with TTL in seconds.
     
-    If the function returns an empty collection or None, failure_ttl is used
-    so transient network issues can recover quickly without pinning stale errors.
+    A Fallback or an empty collection is kept for failure_ttl only, so that
+    transient network issues recover quickly. None is not cached at all.
     """
     def decorator(func):
         cache = {}
@@ -91,8 +95,15 @@ def ttl_cache(seconds=300, failure_ttl=60):
 
             result = func(*args, **kwargs)
             if result is not None:
-                ttl = failure_ttl if (result == [] or result == {}) else seconds
+                failed = (isinstance(result, Fallback)
+                          or result == [] or result == {})
+                ttl = failure_ttl if failed else seconds
                 with lock:
+                    # Drop expired entries so dated keys do not pile up.
+                    expired = [old for old, (_, expiry) in cache.items()
+                               if expiry <= now]
+                    for old in expired:
+                        del cache[old]
                     cache[key] = (result, now + ttl)
             return result
 
@@ -412,11 +423,11 @@ def get_bible_verse():
         pass
     
     # Fallback verse
-    return {
+    return Fallback({
         "reference": "Psalm 23:1",
         "text": "The Lord is my shepherd; I shall not want.",
         "translation": "King James Version"
-    }
+    })
 
 
 @ttl_cache(seconds=3600)
@@ -503,7 +514,7 @@ def get_fallback_word():
         }
     ]
     
-    return random.choice(fallback_words)
+    return Fallback(random.choice(fallback_words))
 
 
 @ttl_cache(seconds=900)
@@ -534,12 +545,12 @@ def get_random_nature_photo():
         app.logger.warning(f"Picsum fetch failed: {e}")
 
     # Final fallback to a public image
-    return {
+    return Fallback({
         'url': 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=800&h=600&fit=crop',
         'alt': 'Mountain landscape',
         'author': 'Unsplash',
         'source': 'Unsplash'
-    }
+    })
 
 
 
@@ -904,10 +915,10 @@ def get_famous_quote():
         pass
     
     # Fallback quote
-    return {
+    return Fallback({
         "text": "The only way to do great work is to love what you do.",
         "author": "Steve Jobs"
-    }
+    })
 
 
 def get_weather_icon(temp):
@@ -1082,10 +1093,14 @@ def get_cpp_tip():
 
 
 
-@ttl_cache(seconds=86400)
 def get_this_day_in_history():
-    """Get historical events that happened on this day using the Muffin Labs API."""
-    today = datetime.now()
+    """Return today's events, cached separately for each date."""
+    return fetch_history(date.today())
+
+
+@ttl_cache(seconds=86400)
+def fetch_history(today):
+    """Get the events for `today` from the Muffin Labs API."""
     month = today.month
     day = today.day
     try:
@@ -1118,12 +1133,12 @@ def get_this_day_in_history():
         app.logger.warning(f"Failed to fetch this day in history: {e}")
 
     # Fallback
-    return {
+    return Fallback({
         "date": f"{today.strftime('%B')} {day}",
         "events": [{"year": "—", "text": "Could not load historical events."}],
         "births": [],
         "deaths": [],
-    }
+    })
 
 
 def get_historical_figure():
