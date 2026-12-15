@@ -21,7 +21,8 @@ def load_app(work_dir):
 
     stubs = {"bme280": types.ModuleType("bme280")}
     with mock.patch.dict(sys.modules, stubs):
-        with mock.patch.dict(os.environ, {"HOME": str(work_dir)}):
+        with mock.patch.dict(os.environ, {"HOME": str(work_dir),
+                                          "WEATHER_SAMPLER": "0"}):
             spec.loader.exec_module(module)
 
     return module

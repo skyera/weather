@@ -46,7 +46,7 @@ class TimezoneTest(unittest.TestCase):
 
     def test_pressure_trend_compares_with_three_hours_ago(self):
         self.add_reading(2 * 60, pressure=1002.0)
-        self.add_reading(4 * 60, pressure=1004.0)
+        self.add_reading(200, pressure=1004.0)
         self.add_reading(12 * 60, pressure=1012.0)
 
         self.assertEqual(self.app.get_barometer_trend(1000.0)["diff"], "-4.0")

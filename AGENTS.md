@@ -32,9 +32,10 @@ For any issue, feature, review or change:
 
 ## Side Effects to Know Before Testing
 
-*   Importing `app.py` creates `weather_history.db` beside it and loads the
-    sensor driver. Test on a copy in a temporary directory, with a stub
-    `bme280` module.
+*   Importing `app.py` creates `weather_history.db` beside it, loads the
+    sensor driver and starts a background sampler. Test on a copy in a
+    temporary directory, with a stub `bme280` module, and set
+    `WEATHER_SAMPLER=0` to keep the sampler off.
 *   `GET /` and `GET /api/data` can write a sensor reading to the database.
 *   `POST /api/capture` and `/html/capture` take a photo and write files.
 *   `POST /api/speedtest` and `/html/speedtest` use real bandwidth.
@@ -94,7 +95,8 @@ Present these, then stop and wait:
 
 ## Verification
 
-There is no test suite yet. Add tests with new behavior where practical.
+Run the tests with `python3 -m unittest discover -s tests`. They need
+Flask and `pytz`. Add tests with new behavior.
 
 | Change type    | Minimum verification                                |
 |----------------|-----------------------------------------------------|

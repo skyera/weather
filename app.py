@@ -65,8 +65,7 @@ DB_LOCK = threading.Lock()
 CAMERA_LOCK = threading.Lock()
 SPEEDTEST_LOCK = threading.Lock()
 SPEEDTEST_RUNNING = False
-RECORD_LOCK = threading.Lock()
-LAST_RECORDED_TIME = 0
+SAMPLE_SECONDS = 300
 
 
 class Fallback(dict):
@@ -155,9 +154,16 @@ def record_temperature(temperature, pressure, humidity):
         try:
             conn = sqlite3.connect(str(DB_PATH), timeout=30.0)
             cursor = conn.cursor()
+            # One statement, so that two workers cannot both insert. The
+            # 10 second margin keeps a slightly early sample from being lost.
             cursor.execute(
-                'INSERT INTO temperature_readings (temperature, pressure, humidity) VALUES (?, ?, ?)',
-                (temperature, pressure, humidity)
+                "INSERT INTO temperature_readings "
+                "(temperature, pressure, humidity) "
+                "SELECT ?, ?, ? WHERE NOT EXISTS "
+                "(SELECT 1 FROM temperature_readings "
+                "WHERE timestamp > datetime('now', ?))",
+                (temperature, pressure, humidity,
+                 f'-{SAMPLE_SECONDS - 10} seconds')
             )
             conn.commit()
             
@@ -594,14 +600,11 @@ def get_sensor_data():
                 "Check the wiring and that I2C is enabled."
             )
     
-    # Record real readings only, at most once per 5 minutes
+    # Record real readings only; record_temperature limits how often
     if data["sensor_available"]:
-        global LAST_RECORDED_TIME
-        now = time.time()
-        with RECORD_LOCK:
-            if now - LAST_RECORDED_TIME >= 300:
-                record_temperature(data["temperature"], data.get("pressure"), data.get("humidity"))
-                LAST_RECORDED_TIME = now
+        record_temperature(
+            data["temperature"], data["pressure"], data["humidity"]
+        )
     
     return data
 
@@ -948,6 +951,7 @@ def get_barometer_trend(current_pressure):
             cursor.execute(
                 "SELECT pressure FROM temperature_readings "
                 "WHERE timestamp <= datetime('now', '-3 hours') "
+                "AND timestamp >= datetime('now', '-210 minutes') "
                 "AND pressure IS NOT NULL "
                 "ORDER BY timestamp DESC LIMIT 1"
             )
@@ -963,7 +967,8 @@ def get_barometer_trend(current_pressure):
                     return {"arrow": "→", "text": "Steady", "diff": f"{diff}"}
         except Exception as e:
             app.logger.warning(f"Error calculating barometer trend: {e}")
-    return {"arrow": "→", "text": "Steady", "diff": "0.0"}
+            return {"arrow": "", "text": "Unavailable", "diff": "--"}
+    return {"arrow": "", "text": "Not enough history", "diff": "--"}
 
 
 def calculate_dew_point(temp, humidity):
@@ -1370,6 +1375,31 @@ def api_temperature_history():
         "data": history,
         "count": len(history)
     })
+
+
+def sample_sensor_forever(stop_event):
+    """Record the sensor at a fixed interval, with or without visitors."""
+    while not stop_event.is_set():
+        try:
+            get_sensor_data()
+        except Exception as e:
+            app.logger.error(f"Background sampling failed: {e}")
+        stop_event.wait(SAMPLE_SECONDS)
+
+
+def start_sampler():
+    """Start background sampling unless WEATHER_SAMPLER is set to 0."""
+    if os.environ.get("WEATHER_SAMPLER", "1") == "0":
+        return None
+
+    thread = threading.Thread(
+        target=sample_sensor_forever, args=(threading.Event(),), daemon=True
+    )
+    thread.start()
+    return thread
+
+
+start_sampler()
 
 
 if __name__ == "__main__":
