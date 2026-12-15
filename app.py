@@ -187,6 +187,11 @@ def get_temperature_history(hours=24):
 init_db()
 
 
+def convert_to_mbps(bytes_per_second):
+    """Convert Ookla's bytes per second to megabits per second."""
+    return float(bytes_per_second) * 8 / 1_000_000
+
+
 def run_speedtest_task():
     """Background task to run speedtest and record results."""
     global SPEEDTEST_RUNNING
@@ -205,10 +210,9 @@ def run_speedtest_task():
             reader = csv.DictReader(io.StringIO(result.stdout))
             for row in reader:
                 try:
-                    # Values are in bytes/second, convert to Mbps
-                    download = float(row.get('download', 0)) / 1_000_000
-                    upload = float(row.get('upload', 0)) / 1_000_000
-                    ping = float(row.get('idle latency', 0))
+                    download = convert_to_mbps(row['download'])
+                    upload = convert_to_mbps(row['upload'])
+                    ping = float(row['idle latency'])
                     
                     with DB_LOCK:
                         conn = sqlite3.connect(str(DB_PATH), timeout=30.0)
